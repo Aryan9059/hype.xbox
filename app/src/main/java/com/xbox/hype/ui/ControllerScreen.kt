@@ -43,6 +43,8 @@ import com.xbox.hype.controller.ControllerState
 import com.xbox.hype.settings.AppSettings
 import com.xbox.hype.settings.PadItem
 import com.xbox.hype.net.Buttons
+import com.xbox.hype.ui.theme.LocalPadTheme
+import com.xbox.hype.ui.theme.themedBackground
 
 @Composable
 fun ControllerScreen(
@@ -51,7 +53,7 @@ fun ControllerScreen(
     settings: AppSettings,
     onDisconnect: () -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize().matteGrain()) {
+    BoxWithConstraints(Modifier.fillMaxSize().themedBackground(LocalPadTheme.current)) {
         PadItem.entries.forEach { item ->
             Placed(item, settings.placement(item), maxWidth, maxHeight) {
                 PadItemContent(item, pad, host, onDisconnect)
@@ -77,12 +79,13 @@ fun ConnectionChip(host: String, modifier: Modifier, onDisconnect: () -> Unit) {
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
         label = "dot",
     )
+    val theme = LocalPadTheme.current
     Row(
         modifier.clip(RoundedCornerShape(50)).clickable(onClick = onDisconnect)
-            .background(Color(0xCC141414)).padding(horizontal = 14.dp, vertical = 6.dp),
+            .background(theme.card.copy(alpha = 0.85f)).padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(Palette.XboxGreenBright.copy(alpha = pulse)))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(theme.highlight.copy(alpha = pulse)))
         Spacer(Modifier.width(8.dp))
         AnimatedContent(
             targetState = showHost,
@@ -94,7 +97,7 @@ fun ConnectionChip(host: String, modifier: Modifier, onDisconnect: () -> Unit) {
         ) { hostShown ->
             Text(
                 if (hostShown) host else "Connected",
-                color = Palette.Text.copy(alpha = 0.85f),
+                color = theme.text.copy(alpha = 0.85f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
             )

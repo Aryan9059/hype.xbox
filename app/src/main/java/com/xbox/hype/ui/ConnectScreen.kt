@@ -58,9 +58,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xbox.hype.R
 import com.xbox.hype.net.DiscoveredPc
+import com.xbox.hype.ui.theme.LocalPadTheme
+import com.xbox.hype.ui.theme.PadTheme
+import com.xbox.hype.ui.theme.menuBackground
 
 private val CardShape = RoundedCornerShape(18.dp)
-private val CardFill = Color(0xFF1A1C1A)
+
+/** A theme card: its fill plus, for themes that have one, an outline. */
+internal fun Modifier.themedCard(theme: PadTheme, shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val filled = clip(shape).background(theme.card)
+    return theme.cardBorder?.let { filled.border(BorderStroke(2.dp, it), shape) } ?: filled
+}
 
 @Composable
 fun ConnectScreen(
@@ -71,7 +79,8 @@ fun ConnectScreen(
     onOpenSettings: (androidx.compose.ui.geometry.Offset) -> Unit,
 ) {
     var manual by remember { mutableStateOf(lastHost) }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    val theme = LocalPadTheme.current
+    Box(Modifier.fillMaxSize().menuBackground(theme)) {
     Row(
         Modifier.fillMaxSize().displayCutoutPadding().padding(20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -80,7 +89,7 @@ fun ConnectScreen(
             IconButton(onClick = onRescan, modifier = Modifier.size(32.dp)) {
                 Icon(
                     painter = painterResource(R.drawable.refresh),
-                    tint = Palette.XboxGreenBright,
+                    tint = theme.highlight,
                     contentDescription = "Refresh"
                 )
             }
@@ -92,18 +101,18 @@ fun ConnectScreen(
                     items(discovered, key = { it.host }) { pc ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(Palette.XboxGreen.copy(alpha = 0.14f))
-                                .border(BorderStroke(1.dp, Palette.XboxGreen.copy(alpha = 0.35f)), RoundedCornerShape(12.dp))
+                                .background(theme.accent.copy(alpha = 0.14f))
+                                .border(BorderStroke(1.dp, theme.accent.copy(alpha = 0.35f)), RoundedCornerShape(12.dp))
                                 .clickable { onConnect(pc.host) }.padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.size(9.dp).clip(CircleShape).background(Palette.XboxGreenBright))
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(theme.highlight))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(pc.name, color = Palette.Text, fontWeight = FontWeight.SemiBold)
-                                Text(pc.host, color = Palette.Text.copy(alpha = 0.6f), fontSize = 12.sp)
+                                Text(pc.name, color = theme.text, fontWeight = FontWeight.SemiBold)
+                                Text(pc.host, color = theme.text.copy(alpha = 0.6f), fontSize = 12.sp)
                             }
-                            Text("›", color = Palette.XboxGreenBright, fontSize = 22.sp)
+                            Text("›", color = theme.highlight, fontSize = 22.sp)
                         }
                     }
                 }
@@ -116,7 +125,7 @@ fun ConnectScreen(
         ) {
             SectionTitle("Manual connection")
             Spacer(Modifier.height(4.dp))
-            Text("Enter the IP address shown in the PC app.", color = Palette.Text.copy(alpha = 0.7f), fontSize = 13.sp)
+            Text("Enter the IP address shown in the PC app.", color = theme.text.copy(alpha = 0.7f), fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
             OutlinedTextField(
                 value = manual,
@@ -126,19 +135,19 @@ fun ConnectScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Palette.Text,
-                    unfocusedTextColor = Palette.Text,
-                    focusedBorderColor = Palette.XboxGreenBright,
-                    unfocusedBorderColor = Palette.Text.copy(alpha = 0.6f),
-                    focusedLabelColor = Palette.XboxGreenBright,
-                    unfocusedLabelColor = Palette.Text.copy(alpha = 0.6f),
-                    cursorColor = Palette.XboxGreenBright,
+                    focusedTextColor = theme.text,
+                    unfocusedTextColor = theme.text,
+                    focusedBorderColor = theme.highlight,
+                    unfocusedBorderColor = theme.text.copy(alpha = 0.6f),
+                    focusedLabelColor = theme.highlight,
+                    unfocusedLabelColor = theme.text.copy(alpha = 0.6f),
+                    cursorColor = theme.highlight,
                 ),
             )
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { if (manual.isNotBlank()) onConnect(manual) },
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.XboxGreen, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = theme.onAccent),
                 shape = CircleShape,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
             ) { Text("Connect") }
@@ -148,9 +157,9 @@ fun ConnectScreen(
     Box(
         Modifier.align(Alignment.TopEnd).displayCutoutPadding().padding(12.dp).size(44.dp)
             .onGloballyPositioned { gearCenter = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
-            .clip(CircleShape).background(CardFill).clickable { onOpenSettings(gearCenter) },
+            .themedCard(theme, CircleShape).clickable { onOpenSettings(gearCenter) },
         contentAlignment = Alignment.Center,
-    ) { Text("⚙", color = Palette.XboxGreenBright, fontSize = 22.sp) }
+    ) { Text("⚙", color = theme.highlight, fontSize = 22.sp) }
     }
 }
 
@@ -162,7 +171,7 @@ private fun SectionCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier.clip(CardShape).background(CardFill).padding(16.dp),
+        modifier.themedCard(LocalPadTheme.current, CardShape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -175,20 +184,22 @@ private fun SectionCard(
 
 @Composable
 private fun SectionTitle(title: String, modifier: Modifier = Modifier) {
-    Text(title, modifier, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    val theme = LocalPadTheme.current
+    Text(title, modifier, color = theme.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
 private fun SearchingIndicator() {
+    val theme = LocalPadTheme.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             CircularProgressIndicator(
-                color = Palette.XboxGreenBright,
-                trackColor = Palette.XboxGreen.copy(alpha = 0.25f),
+                color = theme.highlight,
+                trackColor = theme.accent.copy(alpha = 0.25f),
                 strokeWidth = 3.dp,
                 modifier = Modifier.size(44.dp),
             )
-            Text("Searching for PCs", color = Palette.Text.copy(alpha = 0.7f), fontSize = 13.sp)
+            Text("Searching for PCs", color = theme.text.copy(alpha = 0.7f), fontSize = 13.sp)
         }
     }
 }

@@ -16,6 +16,7 @@ import com.xbox.hype.controller.ControllerState
 import com.xbox.hype.net.Buttons
 import com.xbox.hype.settings.PadItem
 import com.xbox.hype.settings.Placement
+import com.xbox.hype.ui.theme.LocalPadTheme
 
 private val DPAD_BITS = Buttons.DPAD_UP or Buttons.DPAD_DOWN or Buttons.DPAD_LEFT or Buttons.DPAD_RIGHT
 
@@ -60,6 +61,7 @@ fun PadItemContent(
     host: String = "",
     onDisconnect: () -> Unit = {},
 ) {
+    val theme = LocalPadTheme.current
     when (item) {
         PadItem.LT -> TriggerButton("LT", analog = true) { pad?.setLeftTrigger(it) }
         PadItem.LB -> TriggerButton("LB", analog = false) { pad?.setButton(Buttons.LEFT_SHOULDER, it > 0f) }
@@ -75,14 +77,21 @@ fun PadItemContent(
         )
         PadItem.DPAD -> DPad { pad?.setButtons(DPAD_BITS, it) }
         PadItem.FACE -> Box(Modifier.size(190.dp)) {
-            HoldButton("Y", Modifier.align(Alignment.TopCenter), color = Palette.ButtonY, textColor = Color(0xFF7A4A00)) { pad?.setButton(Buttons.Y, it) }
-            HoldButton("A", Modifier.align(Alignment.BottomCenter), color = Palette.ButtonA, textColor = Color(0xFF2F5A0A)) { pad?.setButton(Buttons.A, it) }
-            HoldButton("X", Modifier.align(Alignment.CenterStart), color = Palette.ButtonX, textColor = Color(0xFF0B3A73)) { pad?.setButton(Buttons.X, it) }
-            HoldButton("B", Modifier.align(Alignment.CenterEnd), color = Palette.ButtonB, textColor = Color(0xFF6E0F08)) { pad?.setButton(Buttons.B, it) }
+            FaceKey("Y", Modifier.align(Alignment.TopCenter), Palette.ButtonY, Color(0xFF7A4A00)) { pad?.setButton(Buttons.Y, it) }
+            FaceKey("A", Modifier.align(Alignment.BottomCenter), Palette.ButtonA, Color(0xFF2F5A0A)) { pad?.setButton(Buttons.A, it) }
+            FaceKey("X", Modifier.align(Alignment.CenterStart), Palette.ButtonX, Color(0xFF0B3A73)) { pad?.setButton(Buttons.X, it) }
+            FaceKey("B", Modifier.align(Alignment.CenterEnd), Palette.ButtonB, Color(0xFF6E0F08)) { pad?.setButton(Buttons.B, it) }
         }
         PadItem.STATUS -> ConnectionChip(host.ifEmpty { "Connected" }, Modifier, onDisconnect)
         PadItem.BACK -> HoldButton("⧉", size = 48.dp, fontSize = 16) { pad?.setButton(Buttons.BACK, it) }
-        PadItem.GUIDE -> HoldButton("X", size = 40.dp, color = Color(0xFFE4E7E4), textColor = Color(0xFF3A3F3A), ring = Palette.XboxGreenBright, fontSize = 15) { pad?.setButton(Buttons.GUIDE, it) }
+        PadItem.GUIDE -> HoldButton("X", size = 40.dp, color = theme.guide, textColor = theme.guideText, ring = theme.ring, fontSize = 15) { pad?.setButton(Buttons.GUIDE, it) }
         PadItem.START -> HoldButton("≡", size = 48.dp, fontSize = 18) { pad?.setButton(Buttons.START, it) }
     }
+}
+
+/** A face button. A/B/X/Y keep their hues in every theme; the theme only tints them and picks the label color. */
+@Composable
+private fun FaceKey(label: String, modifier: Modifier, base: Color, classicText: Color, onChange: (Boolean) -> Unit) {
+    val theme = LocalPadTheme.current
+    HoldButton(label, modifier, color = theme.face(base), textColor = theme.faceText(base, classicText), onChange = onChange)
 }

@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -47,35 +49,52 @@ import androidx.compose.ui.unit.sp
 import com.xbox.hype.settings.AppSettings
 import com.xbox.hype.settings.PadItem
 import com.xbox.hype.settings.Placement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.drawBehind
+import com.xbox.hype.ui.theme.LocalPadTheme
+import com.xbox.hype.ui.theme.PadTheme
+import com.xbox.hype.ui.theme.ThemeId
+import com.xbox.hype.ui.theme.Themes
+import com.xbox.hype.ui.theme.drawKey
+import com.xbox.hype.ui.theme.drawTrigger
+import com.xbox.hype.ui.theme.menuBackground
+import com.xbox.hype.ui.theme.themedBackground
 
 private val CardShape = RoundedCornerShape(18.dp)
-private val CardFill = Color(0xFF1A1C1A)
 
 /** List of app settings. [onEditLayout] opens the drag-and-resize layout editor. */
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    tiltAvailable: Boolean,
     onEditLayout: (Offset) -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
+    val theme = LocalPadTheme.current
+    // On light themes a white thumb shows better against the accent track than the highlight does.
+    val switchColors = SwitchDefaults.colors(
+        checkedTrackColor = theme.accent,
+        checkedThumbColor = if (theme.isDark) theme.highlight else theme.onAccent,
+    )
     Column(
-        Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding()
+        Modifier.fillMaxSize().menuBackground(theme).displayCutoutPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
-            ) { Text("‹", color = Palette.XboxGreenBright, fontSize = 28.sp) }
+            ) { Text("‹", color = theme.highlight, fontSize = 28.sp) }
             Spacer(Modifier.width(8.dp))
-            Text("Settings", color = Palette.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("Settings", color = theme.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(12.dp))
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            ThemePicker(settings.theme, settings::updateTheme)
             SettingRow(
                 title = "Vibration",
                 subtitle = "Haptic feedback on button presses and game rumble",
@@ -84,17 +103,52 @@ fun SettingsScreen(
                 Switch(
                     checked = settings.vibration,
                     onCheckedChange = settings::updateVibration,
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = Palette.XboxGreen,
-                        checkedThumbColor = Palette.XboxGreenBright,
-                    ),
+                    colors = switchColors,
                 )
+            }
+            SettingRow(
+                title = "Tilt steering",
+                subtitle = if (tiltAvailable) "Turn the phone like a steering wheel to steer with the left stick"
+                else "This phone has no motion sensor for tilt steering",
+                onClick = { if (tiltAvailable) settings.updateTiltSteering(!settings.tiltSteering) },
+            ) {
+                Switch(
+                    checked = tiltAvailable && settings.tiltSteering,
+                    onCheckedChange = settings::updateTiltSteering,
+                    enabled = tiltAvailable,
+                    colors = switchColors,
+                )
+            }
+            if (tiltAvailable && settings.tiltSteering) {
+                Column(
+                    Modifier.fillMaxWidth().themedCard(theme, CardShape)
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                ) {
+                    Text(
+                        "Steering range: ${settings.steeringAngle.toInt()}°",
+                        color = theme.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "How far to tilt for full lock. Lower is more sensitive.",
+                        color = theme.text.copy(alpha = 0.6f), fontSize = 12.sp,
+                    )
+                    Slider(
+                        value = settings.steeringAngle,
+                        onValueChange = { settings.updateSteeringAngle(Math.round(it).toFloat()) },
+                        onValueChangeFinished = settings::saveSteeringAngle,
+                        valueRange = AppSettings.MIN_ANGLE..AppSettings.MAX_ANGLE,
+                        colors = SliderDefaults.colors(
+                            thumbColor = theme.highlight,
+                            activeTrackColor = theme.accent,
+                        ),
+                    )
+                }
             }
             SettingRow(
                 title = "Controller layout",
                 subtitle = "Move and resize every control",
                 onClick = onEditLayout,
-            ) { Text("›", color = Palette.XboxGreenBright, fontSize = 24.sp) }
+            ) { Text("›", color = theme.highlight, fontSize = 24.sp) }
         }
     }
 }
@@ -107,16 +161,17 @@ private fun SettingRow(
     trailing: @Composable () -> Unit,
 ) {
     var center = Offset.Zero
+    val theme = LocalPadTheme.current
     Row(
         Modifier.fillMaxWidth()
             .onGloballyPositioned { center = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) }
-            .clip(CardShape).background(CardFill).clickable { onClick(center) }
+            .themedCard(theme, CardShape).clickable { onClick(center) }
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Palette.Text.copy(alpha = 0.6f), fontSize = 12.sp)
+            Text(title, color = theme.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = theme.text.copy(alpha = 0.6f), fontSize = 12.sp)
         }
         trailing()
     }
@@ -136,8 +191,10 @@ fun LayoutEditorScreen(settings: AppSettings, onDone: () -> Unit) {
         onDispose { draft.forEach { (item, p) -> settings.setPlacement(item, p) } }
     }
     val density = LocalDensity.current
+    val theme = LocalPadTheme.current
+    val ink = theme.text
 
-    BoxWithConstraints(Modifier.fillMaxSize().matteGrain()) {
+    BoxWithConstraints(Modifier.fillMaxSize().themedBackground(theme)) {
         val screenW = maxWidth
         val screenH = maxHeight
         val screenWpx = with(density) { screenW.toPx() }
@@ -152,8 +209,8 @@ fun LayoutEditorScreen(settings: AppSettings, onDone: () -> Unit) {
                     Box(
                         Modifier.fillMaxSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color.Black.copy(alpha = 0.25f))
-                            .border(BorderStroke(2.dp, Color.White.copy(alpha = 0.45f)), RoundedCornerShape(14.dp))
+                            .background((if (theme.isDark) Color.Black else Color.White).copy(alpha = 0.25f))
+                            .border(BorderStroke(2.dp, ink.copy(alpha = 0.45f)), RoundedCornerShape(14.dp))
                             .pointerInput(item) {
                                 detectDragGestures { change, drag ->
                                     change.consume()
@@ -167,7 +224,7 @@ fun LayoutEditorScreen(settings: AppSettings, onDone: () -> Unit) {
                     )
                     Text(
                         item.label,
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = ink.copy(alpha = 0.7f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 3.dp),
@@ -198,7 +255,7 @@ fun LayoutEditorScreen(settings: AppSettings, onDone: () -> Unit) {
                             arcTo(androidx.compose.ui.geometry.Rect(x - 2 * r, y - 2 * r, x, y), 0f, 90f, false)
                             lineTo(size.width * 0.15f, y)
                         }
-                        drawPath(path, Color.White.copy(alpha = 0.6f), style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                        drawPath(path, ink.copy(alpha = 0.6f), style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                     }
                 },
             ) {
@@ -209,14 +266,14 @@ fun LayoutEditorScreen(settings: AppSettings, onDone: () -> Unit) {
 
         Row(
             Modifier.align(Alignment.BottomCenter).zIndex(10f)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Color(0xFF141414))
+                .themedCard(theme, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            PillButton("Reset", Palette.Text, Color.Transparent) {
+            PillButton("Reset", theme.text, Color.Transparent) {
                 PadItem.entries.forEach { draft[it] = it.default }
             }
-            PillButton("Done", Color.White, Palette.XboxGreen, bold = true, onClick = onDone)
+            PillButton("Done", theme.onAccent, theme.accent, bold = true, onClick = onDone)
         }
     }
 }
@@ -231,4 +288,62 @@ private fun PillButton(text: String, color: Color, fill: Color, bold: Boolean = 
         modifier = Modifier.clip(RoundedCornerShape(50)).background(fill).clickable(onClick = onClick)
             .padding(horizontal = if (bold) 28.dp else 16.dp, vertical = 8.dp),
     )
+}
+
+/** Row of theme previews; tapping one applies it straight away. */
+@Composable
+private fun ThemePicker(selected: ThemeId, onSelect: (ThemeId) -> Unit) {
+    val theme = LocalPadTheme.current
+    Column(Modifier.fillMaxWidth().themedCard(theme, CardShape).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Text("Theme", color = theme.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text("Background, colors and button style for the whole app", color = theme.text.copy(alpha = 0.6f), fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ThemeId.entries.forEach { id -> ThemeTile(Themes.of(id), id == selected) { onSelect(id) } }
+        }
+    }
+}
+
+/** A small preview of [t]: its backdrop with a sample trigger and A button. */
+@Composable
+private fun ThemeTile(t: PadTheme, selected: Boolean, onClick: () -> Unit) {
+    val current = LocalPadTheme.current
+    val shape = RoundedCornerShape(14.dp)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(width = 128.dp, height = 80.dp)
+                .clip(shape)
+                .themedBackground(t)
+                .border(
+                    BorderStroke(if (selected) 3.dp else 1.dp, if (selected) current.highlight else current.text.copy(alpha = 0.3f)),
+                    shape,
+                )
+                .clickable(onClick = onClick),
+        ) {
+            Box(
+                Modifier.align(Alignment.CenterStart).padding(start = 12.dp).size(width = 54.dp, height = 30.dp)
+                    .drawBehind { drawTrigger(t, 0f) },
+            )
+            Box(
+                Modifier.align(Alignment.CenterEnd).padding(end = 14.dp).size(38.dp)
+                    .drawBehind { drawKey(t, t.face(Palette.ButtonA), 0f, null) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "A",
+                    color = t.faceText(Palette.ButtonA, Color(0xFF2F5A0A)),
+                    fontSize = 14.sp,
+                    fontWeight = t.labelWeight,
+                    fontFamily = t.fontFamily,
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            t.id.label,
+            color = current.text,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        )
+    }
 }

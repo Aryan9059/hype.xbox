@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.xbox.hype.ui.theme.ThemeId
 
 /** Position (centre, as a fraction of the screen) and scale of one on-screen control. */
 data class Placement(val cx: Float, val cy: Float, val scale: Float = 1f)
@@ -32,6 +33,18 @@ class AppSettings(private val prefs: SharedPreferences) {
     var vibration by mutableStateOf(prefs.getBoolean(KEY_VIBRATION, true))
         private set
 
+    /** Look of the whole app. */
+    var theme by mutableStateOf(ThemeId.fromName(prefs.getString(KEY_THEME, null)))
+        private set
+
+    /** Steer with the left stick by tilting the phone like a wheel. */
+    var tiltSteering by mutableStateOf(prefs.getBoolean(KEY_TILT, false))
+        private set
+
+    /** How far (degrees) the phone tilts for full lock. */
+    var steeringAngle by mutableStateOf(prefs.getFloat(KEY_TILT_ANGLE, DEFAULT_ANGLE).coerceIn(MIN_ANGLE, MAX_ANGLE))
+        private set
+
     private val placements = mutableStateMapOf<PadItem, Placement>().apply {
         PadItem.entries.forEach { item ->
             prefs.getString("layout_${item.name}", null)?.let(::parse)?.let { put(item, it) }
@@ -43,6 +56,25 @@ class AppSettings(private val prefs: SharedPreferences) {
     fun updateVibration(enabled: Boolean) {
         vibration = enabled
         prefs.edit().putBoolean(KEY_VIBRATION, enabled).apply()
+    }
+
+    fun updateTheme(id: ThemeId) {
+        theme = id
+        prefs.edit().putString(KEY_THEME, id.name).apply()
+    }
+
+    fun updateTiltSteering(enabled: Boolean) {
+        tiltSteering = enabled
+        prefs.edit().putBoolean(KEY_TILT, enabled).apply()
+    }
+
+    /** Updates the value as the slider moves; call [saveSteeringAngle] when it is released. */
+    fun updateSteeringAngle(degrees: Float) {
+        steeringAngle = degrees.coerceIn(MIN_ANGLE, MAX_ANGLE)
+    }
+
+    fun saveSteeringAngle() {
+        prefs.edit().putFloat(KEY_TILT_ANGLE, steeringAngle).apply()
     }
 
     fun setPlacement(item: PadItem, p: Placement) {
@@ -63,6 +95,12 @@ class AppSettings(private val prefs: SharedPreferences) {
 
     companion object {
         private const val KEY_VIBRATION = "vibration"
+        private const val KEY_THEME = "theme"
+        private const val KEY_TILT = "tilt_steering"
+        private const val KEY_TILT_ANGLE = "tilt_angle"
+        const val MIN_ANGLE = 10f
+        const val MAX_ANGLE = 60f
+        const val DEFAULT_ANGLE = 30f
         const val MIN_SCALE = 0.6f
         const val MAX_SCALE = 2f
     }

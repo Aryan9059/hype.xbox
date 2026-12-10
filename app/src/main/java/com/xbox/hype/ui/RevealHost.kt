@@ -56,7 +56,7 @@ fun RevealHost(
     val settledOpen = host != null && progress.value >= 1f && !progress.isRunning
     val chipY = with(androidx.compose.ui.platform.LocalDensity.current) { 32.dp.toPx() }
 
-    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+    Box(Modifier.fillMaxSize().background(com.xbox.hype.ui.theme.LocalPadTheme.current.base)) {
         if (!settledOpen) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {

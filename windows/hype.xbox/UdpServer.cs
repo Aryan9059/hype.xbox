@@ -14,6 +14,9 @@ public sealed class UdpServer : IDisposable
     /// <summary>Phones send at least every 50 ms, so this much silence plus a new port on the same address
     /// means the app reconnected on a new socket rather than a second app sharing the address.</summary>
     private const int HandoverMs = 250;
+    /// <summary>How long a new socket must send alongside a live one from the same address before it counts as
+    /// a second device rather than the same phone's reconnect racing its old socket's last packets.</summary>
+    private const int SecondDeviceMs = 1000;
     /// <summary>How long an extra pad stays plugged in without a phone, so a brief drop doesn't look like an
     /// unplug to the game. The first pad is never removed.</summary>
     private const int UnplugAfterMs = 30_000;
@@ -35,6 +38,8 @@ public sealed class UdpServer : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly Slot[] _slots = new Slot[ControllerBridge.MaxPads];
     private readonly object _gate = new();
+    /// <summary>New sockets held back by <see cref="FindSlot"/>, with when each was first seen.</summary>
+    private readonly Dictionary<IPEndPoint, long> _waiting = new();
     private int _packetCount;
 
     public UdpServer(ControllerBridge bridge)
@@ -101,17 +106,37 @@ public sealed class UdpServer : IDisposable
         }
     }
 
-    /// <summary>The slot a packet belongs to, or -1 when all are taken. Caller holds the lock.</summary>
+    /// <summary>The slot a packet belongs to, or -1 when it has none yet (all taken, or still waiting for a
+    /// handover). Caller holds the lock.</summary>
     private int FindSlot(IPEndPoint from)
     {
         var now = Environment.TickCount64;
         var index = Array.FindIndex(_slots, s => from.Equals(s.Phone));
-        // Same device on a new socket: keep its pad instead of moving it to another player.
-        if (index < 0)
-            index = Array.FindIndex(_slots, s => s.Phone != null && from.Address.Equals(s.Phone.Address) && now - s.LastPacketTicks >= HandoverMs);
+        if (index >= 0) return index;
+
+        // A new socket from an address that already has a pad is nearly always the same phone after it
+        // reconnected, and over Wi-Fi its old socket's last packets can still be arriving. Hold the new socket
+        // back until the old one goes quiet, then hand it the pad, so a lone phone never ends up as player 2.
+        // Only when both keep sending is it really a second device behind one address (NAT); it then gets its own pad.
+        var same = Array.FindIndex(_slots, s => s.Phone != null && from.Address.Equals(s.Phone.Address));
+        if (same >= 0)
+        {
+            if (now - _slots[same].LastPacketTicks >= HandoverMs)
+            {
+                _waiting.Remove(from);
+                return same;
+            }
+            if (!_waiting.TryGetValue(from, out var since))
+            {
+                _waiting[from] = now;
+                return -1;
+            }
+            if (now - since < SecondDeviceMs) return -1;
+        }
+        _waiting.Remove(from);
+
         // Back after a recent drop: return to its old pad, so two phones dropping together don't swap players.
-        if (index < 0)
-            index = Array.FindIndex(_slots, s => s.Phone == null && from.Address.Equals(s.LastAddress));
+        index = Array.FindIndex(_slots, s => s.Phone == null && from.Address.Equals(s.LastAddress));
         return index >= 0 ? index : Array.FindIndex(_slots, s => s.Phone == null);
     }
 
@@ -157,6 +182,9 @@ public sealed class UdpServer : IDisposable
                 lock (_gate)
                 {
                     var now = Environment.TickCount64;
+                    // Forget held-back sockets that stopped sending (they were old sockets, not new ones).
+                    foreach (var (ep, since) in _waiting.ToArray())
+                        if (now - since > 2 * SecondDeviceMs) _waiting.Remove(ep);
                     for (var i = 0; i < _slots.Length; i++)
                     {
                         var slot = _slots[i];

@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.xbox.hype.controller.ControllerState
+import com.xbox.hype.controller.TiltSteering
 import com.xbox.hype.net.ConnectionStatus
 import com.xbox.hype.net.ControllerClient
 import com.xbox.hype.ui.ConnectScreen
@@ -36,11 +38,13 @@ import com.xbox.hype.ui.RevealHost
 import com.xbox.hype.ui.RevealLayer
 import androidx.compose.ui.geometry.Offset
 import com.xbox.hype.ui.theme.HypexboxTheme
+import com.xbox.hype.ui.theme.Themes
 
 class MainActivity : ComponentActivity() {
     private lateinit var client: ControllerClient
     private lateinit var pad: ControllerState
     private lateinit var settings: AppSettings
+    private lateinit var tilt: TiltSteering
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,9 +56,10 @@ class MainActivity : ComponentActivity() {
         pad = ControllerState { client.update(it) }
         val prefs = getSharedPreferences("hype", Context.MODE_PRIVATE)
         settings = AppSettings(prefs)
+        tilt = TiltSteering(this) { pad.setTilt(it) }
 
         setContent {
-            HypexboxTheme(darkTheme = true, dynamicColor = false) {
+            HypexboxTheme(Themes.of(settings.theme)) {
                 CompositionLocalProvider(LocalVibrationEnabled provides settings.vibration) {
                     var settingsOpen by remember { mutableStateOf(false) }
                     var layoutOpen by remember { mutableStateOf(false) }
@@ -63,6 +68,10 @@ class MainActivity : ComponentActivity() {
                     val status by client.status.collectAsState()
                     val discovered by client.discovered.collectAsState()
                     val connected = status as? ConnectionStatus.Connected
+                    // Tilt steering runs only on the controller screen, with the toggle on.
+                    val steering = connected != null && settings.tiltSteering
+                    LaunchedEffect(steering) { tilt.setEnabled(steering) }
+                    LaunchedEffect(settings.steeringAngle) { tilt.maxAngleDeg = settings.steeringAngle }
                     Box(Modifier.fillMaxSize()) {
                         RevealHost(
                             host = connected?.host,
@@ -88,6 +97,7 @@ class MainActivity : ComponentActivity() {
                         RevealLayer(settingsOpen, settingsOrigin) {
                             SettingsScreen(
                                 settings,
+                                tiltAvailable = tilt.available,
                                 onEditLayout = { layoutOrigin = it; layoutOpen = true },
                                 onBack = { settingsOpen = false },
                             )
@@ -105,6 +115,16 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemBars()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        tilt.setResumed(true)
+    }
+
+    override fun onPause() {
+        tilt.setResumed(false)
+        super.onPause()
     }
 
     override fun onStop() {
